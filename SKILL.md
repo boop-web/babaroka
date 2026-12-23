@@ -40,6 +40,10 @@ brains ──> CORE ──> | wall | valve ──> ASSISTANT ──> door ──
   before each call. A GET needs `read`, anything else `command`.
 - **App to core**: each app uses its own token. Store only a hash of it.
 
+- **Commands**: every app lists what can be done in it, in code (`ACTS` in the example), so the assistant has all of it without a brain and
+  with the valve closed. The owner taps an app, sees its commands, runs one, or chains them with + into a combination, also across
+  apps. A saved combination answers to its name. A chain stops at the first command that fails.
+
 ## Add an app to a system that already has this
 
 1. Add it to the list of apps: its door appears, open, with the default rules.
@@ -59,6 +63,7 @@ brains ──> CORE ──> | wall | valve ──> ASSISTANT ──> door ──
 
 - [ ] With every AI key removed, the assistant still answers the common questions.
 - [ ] With the first brain failing, the next one answers in the same conversation.
+- [ ] With the valve closed, a command and a saved combination still run through the open doors.
 - [ ] With one door closed, that app works offline and the others notice nothing.
 - [ ] With the valve closed, no brain is asked and nothing leaves the core; the assistant still answers offline.
 - [ ] An app's token opens no other app's door.

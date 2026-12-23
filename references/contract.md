@@ -25,6 +25,15 @@
 | `POST /access` | `{id, active?, can?, criteria?}`; without `id` a new service `{name, apps, can, criteria}` answers `{key, …state}` once |
 | `DELETE /access/:id` | only services with a key |
 
+## Commands and combinations
+| call | answers |
+|---|---|
+| `GET /app/:id` | `{app, name, closed, commands: [{key, name, icon, kind: "read"\|"act"\|"card", ask?, now?, absent?}], inside: [{say, what, more}], ready: [{name, steps}], combos: [{id, name, say, steps}]}` |
+| `POST /do {app, key}` | `{ok, text, ms}`; one command. The page runs a chain one command at a time |
+| `POST /combos {name, say?, steps: [{app, key}]}`, `DELETE /combos/:id` | `{combos}` |
+
+`card`: needs a stronger confirmation, so it never joins a chain. `ask`: it changes how the app works, so the page asks first.
+
 ## The door
 `Authorization: Bearer <the app's token or a service's key>`
 

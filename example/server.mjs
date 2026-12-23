@@ -13,7 +13,7 @@ const FILE = process.env.DATA_FILE || path.join(HERE, 'data.json');
 
 // ---------- change these three for your project ----------
 const NAME = 'Babaroka';
-const APPS = [{ id: 'shop', name: 'Shop', url: process.env.SHOP_URL }, { id: 'home', name: 'Home', url: process.env.HOME_URL }, { id: 'notes', name: 'Notes', url: process.env.NOTES_URL }];
+const APPS = [{ id: 'shop', name: 'Shop', color: '#ff8a3d', url: process.env.SHOP_URL }, { id: 'home', name: 'Home', color: '#39d0c8', url: process.env.HOME_URL }, { id: 'notes', name: 'Notes', color: '#8b7ff0', url: process.env.NOTES_URL }];
 const OFFLINE = [   // the offline brain: what is said, what it means, the answer
   { id: 'apps', apps: ['*'], re: /\b(apps?|status|up|down)\b/i, run: () => APPS.map((a) => `${a.name}: ${shut(a.id) || 'connected'}`).join('. ') },
   { id: 'hello', apps: ['*'], re: /\b(hello|hi|hey)\b/i, run: () => `Hello, I am ${NAME}. I answer without any key right now.` }
@@ -24,11 +24,14 @@ const BRAINS = {   // every one of these speaks the OpenAI chat format
   openscale: { name: 'OpenScale', url: 'https://api.openscale.so/v1', model: 'deepseek/deepseek-v4.1-flash', models: ['deepseek/deepseek-v4.1-flash'], where: 'openscale.so' },
   opencode: { name: 'OpenCode Go', url: 'https://opencode.ai/inference/go/openai/v1', model: 'deepseek-v4.1-flash', models: ['deepseek-v4.1-flash', 'glm-5.3-flash'], where: 'opencode.ai/console/go', head: () => ({ 'x-opencode-session': crypto.randomUUID() }) }
 };
+// what the assistant can do in an app, in code: [key, name, icon, method, path, body]. Add your own per app, e.g. ACTS.shop = [...]
+const ACTS = { '*': [['health', 'Its health', 'heartbeat', 'GET', '/health'], ['selftest', 'Test itself', 'test-tube', 'POST', '/selftest'], ['cache', 'Clear the cache', 'broom', 'POST', '/cache/clear']] };
+const actsOf = (app) => [...ACTS['*'], ...(ACTS[app] || [])].map(([key, name, icon, method, path, body]) => ({ key, name, icon, method, path, body, kind: method === 'GET' ? 'read' : 'act' }));
 const CAN = { read: 'let the core read its state', command: 'take commands from the core', knowledge: 'read the lessons', commands: 'read the offline commands', match: 'ask the offline brain what a sentence means', learn: 'propose a lesson (it waits for the owner)', think: "ask a brain (the owner's keys)" };
 const START = { read: true, command: true, knowledge: true, commands: true, match: true, learn: true, think: false };
 
 // ---------- what is kept ----------
-let S = { valve: { open: true }, layout: {}, mode: 'online', order: Object.keys(BRAINS), on: {}, model: {}, keys: {}, doors: {}, lessons: [] };
+let S = { valve: { open: true }, layout: {}, mode: 'online', order: Object.keys(BRAINS), on: {}, model: {}, keys: {}, doors: {}, lessons: [], combos: [], next: 1 };
 try { S = { ...S, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { /* the first start */ }
 const save = () => { fs.writeFileSync(FILE + '.new', JSON.stringify(S, null, 1), { mode: 0o600 }); fs.renameSync(FILE + '.new', FILE); };
 const K = crypto.scryptSync(process.env.CENTER_SECRET || ADMIN, 'core-keys', 32), sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -62,14 +65,27 @@ async function think(app, system, text) {
   const c = offline(app, text); return { say: c ? c.run() : 'No brain is reachable, and I do not know that one by heart.', brain: 'offline' };
 }
 
+// ---------- commands and combinations (no brain is asked) ----------
+const one1 = (app, key) => (APPS.some((a) => a.id === app) && actsOf(app).find((c) => c.key === key)) || no(404, 'No such command.');
+function appView(id) {
+  const a = APPS.find((x) => x.id === id) || no(404, 'No such app.'), cs = actsOf(id), step = (c) => ({ app: id, key: c.key, name: c.name });
+  return { app: id, name: a.name, connected: !!a.url, closed: shut(id, 'GET') || shut(id, 'POST'), commands: cs.map(({ key, name, icon, kind }) => ({ key, name, icon, kind })), combos: S.combos, inside: OFFLINE.filter((c) => c.apps.includes(id)).map((c) => ({ say: c.id, what: 'offline command', more: 0 })),
+    ready: cs.filter((c) => c.kind === 'act' && c.key !== 'selftest').map((c) => ({ name: c.name + ', then test', steps: [step(c), step(one1(id, 'selftest'))] })) };
+}
+async function order(app, key) { const c = one1(app, key), t0 = Date.now(); let r; try { r = await through(app, c.method, c.path, c.body); } catch { r = { error: 'it does not answer' }; } const ok = !r.error && r.status < 400 && !(r.data && r.data.ok === false); return { app, key, name: c.name, ok, ms: Date.now() - t0, ...(r.closed ? { closed: true } : {}), text: r.error || (r.status === 404 || r.status === 501 ? 'The app has not built this yet.' : Object.entries(r.data || {}).filter(([, v]) => typeof v !== 'object').map(([k, v]) => `${k}: ${v}`).join(', ').slice(0, 400) || 'Done.') }; }
+function saveCombo(b) { const name = String(b.name || '').trim().slice(0, 60), steps = Array.isArray(b.steps) ? b.steps : []; if (!name || steps.length < 2 || steps.length > 12) no(400, 'A name and 2 to 12 commands, please.'); if (S.combos.some((c) => c.name.toLowerCase() === name.toLowerCase())) no(409, 'That name is taken.'); S.combos.push({ id: S.next++, name, say: String(b.say || '').trim().slice(0, 120), steps: steps.map((s) => ({ app: s.app, key: s.key, name: one1(s.app, s.key).name })) }); }
+
 // ---------- the owner's side ----------
-const state = () => ({ valve: S.valve, layout: S.layout, mode: S.mode, now: ready()[0] || 'offline', waiting: S.lessons.filter((l) => !l.active).length, apps: APPS.map(({ id, name }) => ({ id, name })), can: CAN,
+const state = () => ({ valve: S.valve, layout: S.layout, mode: S.mode, now: ready()[0] || 'offline', waiting: S.lessons.filter((l) => !l.active).length, apps: APPS.map(({ id, name, logo, color }) => ({ id, name, logo, color })), can: CAN,
   brains: S.order.map((id) => { const { name, models, where, model } = BRAINS[id]; return { id, name, models, where, on: S.on[id] !== false, model: S.model[id] || model, key: S.keys[id] ? { last4: dec(S.keys[id]).slice(-4), via: 'Deck' } : null, last: last[id] || null }; }),
   access: doors().map(({ hash, ...d }) => ({ ...d, connected: d.kind === 'app' && !!APPS.find((a) => a.id === d.apps[0]).url, up: null })) });
 async function test(id) { if (!S.keys[id]) no(400, 'Add a key first.'); try { await one(id, [{ role: 'user', content: 'Say: ok' }]); } catch { /* it is in last */ } return last[id]; }
 async function owner(m, p, b) {
   const [, area, id, act] = p.split('/').map(decodeURIComponent), brain = area === 'brains' && id ? (Object.hasOwn(BRAINS, id) ? id : no(404, 'No such brain.')) : null;
   if (m === 'GET' && p === '/') return state();
+  if (m === 'GET' && area === 'app') return appView(id);
+  if (m === 'POST' && p === '/do') return order(String(b.app), String(b.key));
+  if (area === 'combos') { if (m === 'POST') saveCombo(b); else if (m === 'DELETE') S.combos = S.combos.filter((c) => c.id !== Number(id)); else no(404, 'Not here.'); save(); return { combos: S.combos }; }
   if (m === 'POST' && p === '/valve') S.valve = { open: b.open === true };
   else if (m === 'POST' && p === '/layout') S.layout = b.layout ? Object.fromEntries(Object.entries(b.layout).filter(([, v]) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)).slice(0, 200)) : {};
   else if (m === 'POST' && p === '/brains') { if (b.mode) S.mode = b.mode === 'offline' ? 'offline' : 'online'; if (Array.isArray(b.order)) S.order = [...new Set([...b.order.filter((x) => Object.hasOwn(BRAINS, x)), ...S.order])]; for (const f of ['on', 'model']) for (const [k, v] of Object.entries(b[f] || {})) if (Object.hasOwn(BRAINS, k)) S[f][k] = f === 'on' ? v === true : String(v).slice(0, 100); }
