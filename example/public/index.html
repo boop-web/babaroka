@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blueprint</title>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<style>:root{--font:system-ui,-apple-system,"Segoe UI",sans-serif;--accent:#ff4dbd;--edge2:#3b3145}body{margin:0;padding:16px;background:#08070a;color:#f3eef7;font:15px/1.4 var(--font)}h1{margin:0 0 12px;font-size:22px}
+.btn{height:40px;padding:0 16px;border:1px solid #4a4055;border-radius:9px;background:#241d2c;color:inherit;font:600 14px var(--font);cursor:pointer}.btn.go{background:var(--accent);color:#1a0612;border-color:transparent}
+input:not([type=checkbox]),textarea{padding:10px 12px;border:1px solid #4a4055;border-radius:8px;background:#0b090e;color:inherit;font:15px var(--font)}#t{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:10px 16px;border-radius:9px;background:#241d2c}#t:empty{display:none}</style></head>
+<body><h1>Blueprint</h1><div id="bp"></div><div id="t" role="status"></div><script type="module">
+import { mountBlueprint } from './blueprint.js';
+let token = sessionStorage.getItem('admin') || prompt('The admin token of this example') || ''; sessionStorage.setItem('admin', token);
+const toast = (s) => { const t = document.getElementById('t'); t.textContent = s; clearTimeout(toast.h); toast.h = setTimeout(() => (t.textContent = ''), 3500); };
+const api = async (method, path, body) => { const r = await fetch('/admin' + path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), j = await r.json(); if (r.status === 401) sessionStorage.removeItem('admin'); if (!r.ok) throw new Error(j.error); return j; };
+mountBlueprint(document.getElementById('bp'), { api, toast, confirm: async (t) => confirm(t), title: 'Babaroka' }).load().catch((e) => toast(e.message));
+</script></body></html>
