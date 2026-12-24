@@ -1,12 +1,33 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blueprint</title>
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<style>:root{--font:system-ui,-apple-system,"Segoe UI",sans-serif;--accent:#ff4dbd;--edge2:#3b3145}body{margin:0;padding:16px;background:#08070a;color:#f3eef7;font:15px/1.4 var(--font)}h1{margin:0 0 12px;font-size:22px}
-.btn{height:40px;padding:0 16px;border:1px solid #4a4055;border-radius:9px;background:#241d2c;color:inherit;font:600 14px var(--font);cursor:pointer}.btn.go{background:var(--accent);color:#1a0612;border-color:transparent}
-input:not([type=checkbox]),textarea{padding:10px 12px;border:1px solid #4a4055;border-radius:8px;background:#0b090e;color:inherit;font:15px var(--font)}#t{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:10px 16px;border-radius:9px;background:#241d2c}#t:empty{display:none}</style></head>
-<body><h1>Blueprint</h1><div id="bp"></div><div id="t" role="status"></div><script type="module">
-import { mountBlueprint } from './blueprint.js';
-let token = sessionStorage.getItem('admin') || prompt('The admin token of this example') || ''; sessionStorage.setItem('admin', token);
-const toast = (s) => { const t = document.getElementById('t'); t.textContent = s; clearTimeout(toast.h); toast.h = setTimeout(() => (t.textContent = ''), 3500); };
-const api = async (method, path, body) => { const r = await fetch('/admin' + path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), j = await r.json(); if (r.status === 401) sessionStorage.removeItem('admin'); if (!r.ok) throw Object.assign(new Error(j.error), { status: r.status }); return j; };
-mountBlueprint(document.getElementById('bp'), { api, toast, confirm: async (t) => confirm(t), title: 'Babaroka' }).load().catch((e) => toast(e.message));
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blueprint</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M30 2H70L98 30V70L70 98H30L2 70V30Z' fill='%23ff4dbd'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/page.css">
+</head>
+<body>
+<header><h1>Blueprint</h1><button class="btn" id="out" hidden>Sign out</button></header>
+<main id="bp"></main>
+<div id="toast" role="status"></div>
+
+<dialog id="signin" aria-labelledby="signin-title">
+  <form>
+    <h2 id="signin-title">Sign in</h2>
+    <input type="text" name="username" value="owner" autocomplete="username" hidden>
+    <label for="token">The admin token of this example (ADMIN_TOKEN)</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <p id="why" role="alert"></p>
+    <button class="btn go">Sign in</button>
+  </form>
+</dialog>
+
+<dialog id="sure" aria-labelledby="sure-text">
+  <p id="sure-text"></p>
+  <div class="row"><button class="btn go" value="yes">Yes</button><button class="btn" value="no" autofocus>No</button></div>
+</dialog>
+
+<script type="module" src="/page.js"></script>
+</body>
+</html>
