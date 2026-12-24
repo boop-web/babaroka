@@ -7,6 +7,6 @@ input:not([type=checkbox]),textarea{padding:10px 12px;border:1px solid #4a4055;b
 import { mountBlueprint } from './blueprint.js';
 let token = sessionStorage.getItem('admin') || prompt('The admin token of this example') || ''; sessionStorage.setItem('admin', token);
 const toast = (s) => { const t = document.getElementById('t'); t.textContent = s; clearTimeout(toast.h); toast.h = setTimeout(() => (t.textContent = ''), 3500); };
-const api = async (method, path, body) => { const r = await fetch('/admin' + path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), j = await r.json(); if (r.status === 401) sessionStorage.removeItem('admin'); if (!r.ok) throw new Error(j.error); return j; };
+const api = async (method, path, body) => { const r = await fetch('/admin' + path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), j = await r.json(); if (r.status === 401) sessionStorage.removeItem('admin'); if (!r.ok) throw Object.assign(new Error(j.error), { status: r.status }); return j; };
 mountBlueprint(document.getElementById('bp'), { api, toast, confirm: async (t) => confirm(t), title: 'Babaroka' }).load().catch((e) => toast(e.message));
 </script></body></html>

@@ -89,7 +89,9 @@ async function owner(m, p, b) {
   if (m === 'POST' && p === '/valve') S.valve = { open: b.open === true };
   else if (m === 'POST' && p === '/layout') S.layout = b.layout ? Object.fromEntries(Object.entries(b.layout).filter(([, v]) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)).slice(0, 200)) : {};
   else if (m === 'POST' && p === '/brains') { if (b.mode) S.mode = b.mode === 'offline' ? 'offline' : 'online'; if (Array.isArray(b.order)) S.order = [...new Set([...b.order.filter((x) => Object.hasOwn(BRAINS, x)), ...S.order])]; for (const f of ['on', 'model']) for (const [k, v] of Object.entries(b[f] || {})) if (Object.hasOwn(BRAINS, k)) S[f][k] = f === 'on' ? v === true : String(v).slice(0, 100); }
-  else if (brain && act === 'key' && m === 'POST') { if (!/^[\x21-\x7e]{12,400}$/.test(String(b.key || '').trim())) no(400, 'That does not look like a key.'); S.keys[brain] = enc(b.key.trim()); save(); return { test: await test(brain), ...state() }; }
+  else if (brain && act === 'key' && m === 'POST') { if (!/^[\x21-\x7e]{12,400}$/.test(String(b.key || '').trim())) no(400, 'That does not look like a key.'); const had = S.keys[brain]; S.keys[brain] = enc(b.key.trim()); let t = await test(brain);
+    if (had && !(t && t.ok)) { S.keys[brain] = had; delete last[brain]; t = { ...t, error: ((t && t.error) || 'No answer') + '. The key you had stays.' }; }   // only a key that answered replaces one that is there
+    save(); return { test: t, ...state() }; }
   else if (brain && act === 'key' && m === 'DELETE') { delete S.keys[brain]; delete last[brain]; }
   else if (brain && act === 'test' && m === 'POST') return { test: await test(brain), ...state() };
   else if (m === 'POST' && p === '/access') {
